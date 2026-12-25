@@ -8,6 +8,13 @@ erDiagram
   PRODUCTS ||--o{ CART_ITEMS : references
   CARTS ||--o{ ORDERS : places
   ORDERS ||--|{ ORDER_ITEMS : contains
+  ORDERS ||--|{ ORDER_STATUS_EVENTS : records
+  ORDER_STATUS_EVENTS {
+    uuid order_id PK,FK
+    OrderStatus status PK
+    text actor
+    timestamptz occurred_at
+  }
   PRODUCTS ||--o{ ORDER_ITEMS : identifies
   PRODUCTS {
     uuid id PK
@@ -112,6 +119,18 @@ A cart line resolves the current product price when read. Adding a line leaves s
 | product_name, image_url, color     | text            | Product presentation at checkout                             |
 | quantity                           | integer         | Between 1 and 99                                             |
 | unit_price_cents, line_total_cents | integer         | SQL checks the nonnegative unit price and the multiplication |
+
+## Order status events
+
+The [second migration](../../backend/prisma/migrations/202612250002_order_history/migration.sql) preserves existing receipts and backfills placement timestamps. A previously advanced order also gets an event for its current status. Unknown intermediate transitions are never invented.
+
+| Field            | Type              | Guarantee                                                |
+| ---------------- | ----------------- | -------------------------------------------------------- |
+| order_id, status | uuid, OrderStatus | Composite primary key permits each status once per order |
+| actor            | text              | GUEST, OPERATOR or SYSTEM for backfilled state           |
+| occurred_at      | timestamptz       | Database event time using `clock_timestamp()`            |
+
+Cancelling a purchase leaves the price snapshots in place. Reconciliation includes cancelled orders because their original totals remain historically accurate.
 
 ## Indexes and consistency
 

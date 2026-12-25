@@ -14,8 +14,8 @@ One PostgreSQL transaction covers the required writes. Redis and a worker would 
 
 ## Demo scope
 
-The app creates orders without charging a card, calculating tax or booking deliveries. Only PLACED is written. The [status diagram](../architecture/order-statuses.md) separates that transition from future operations. Search and filtering operate on the full seeded catalog. A larger catalog would need pagination and server-side filters.
+The app creates orders without charging a card, calculating tax or booking deliveries. The [status diagram](../architecture/order-statuses.md) covers guest cancellation and operator fulfilment. The API records fulfilment milestones without integrating a carrier. Search and filtering operate on the full seeded catalog. A larger catalog would need pagination and server-side filters.
 
 ## Operations
 
-Compose binds services to loopback. Its sample connection settings are for an isolated local demo. Hosted use needs new credentials, HTTPS with secure cookies, request throttling, backups, retention rules and a review of product image rights. The retry key lives on the checkout page. Reloading before a lost response is recovered discards that key. An empty committed cart still prevents a second purchase of the same submitted lines.
+Compose binds services to loopback. Its sample connection settings are for an isolated local demo. Hosted use needs new credentials, HTTPS with secure cookies, request throttling, backups, retention rules and a review of product image rights. A browser retains the most recent pending key and quote. Recovery depends on the cookie and available browser storage. If persistence is disabled or a second tab overwrites the marker, the Orders page still lists receipts for that guest. Reports use aggregate counters and a local Prometheus volume. Production deployment would need individual operator identities, managed secrets and an alert destination.

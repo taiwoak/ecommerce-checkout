@@ -1,0 +1,652 @@
+{
+  "info": {
+    "name": "Ecommerce Checkout — Operations",
+    "description": "Requires the operationsToken local secret. Run on a fresh local guest session. Completes one demo purchase.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products and select one with stock",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "const p = payload.find(item => item.stock >= 2 && item.priceCents > 0);",
+                  "pm.test(\"Product available\", () => pm.expect(p).to.exist);",
+                  "pm.environment.set(\"productId\", p.id);",
+                  "pm.environment.set(\"priceCents\", p.priceCents);",
+                  "pm.environment.set(\"initialStock\",p.stock);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get selected product",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Operations",
+      "item": [
+        {
+          "name": "Read Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/metrics",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"HTTP metrics exposed\", () => pm.expect(pm.response.text()).to.include('checkout_http_requests_total'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create or resume guest cart",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200,201\", function () { pm.expect(pm.response.code).to.be.oneOf([200,201]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clear demo cart",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/cart/items"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add one unit for checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview and generate a new retry key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/checkout/preview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"quote\", payload.quote);",
+                  "pm.environment.set(\"totalCents\", payload.totalCents);",
+                  "pm.environment.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.test(\"Server price\", () => pm.expect(payload.totalCents).to.eql(Number(pm.environment.get(\"priceCents\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Alex Example\",\n    \"email\": \"alex@example.com\"\n  },\n  \"shippingAddress\": {\n    \"addressLine1\": \"42 Example St\",\n    \"city\": \"Tbilisi\",\n    \"postalCode\": \"0100\",\n    \"country\": \"Georgia\"\n  },\n  \"quote\": \"{{quote}}\",\n  \"expectedTotalCents\": {{totalCents}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"orderId\", payload.id);",
+                  "pm.test(\"Order placed\", () => pm.expect(payload.status).to.eql(\"PLACED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject skipping PROCESSING",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start processing",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PROCESSING\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"PROCESSING\", () => pm.expect(payload.status).to.eql(\"PROCESSING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay processing",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PROCESSING\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"PROCESSING\", () => pm.expect(payload.status).to.eql(\"PROCESSING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Guest cancellation closes at processing",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel a processing order",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"CANCELLED\", () => pm.expect(payload.status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay operator cancellation",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"CANCELLED\", () => pm.expect(payload.status).to.eql(\"CANCELLED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check restored stock",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Starting stock restored\", () => pm.expect(payload.stock).to.eql(Number(pm.environment.get(\"initialStock\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add one unit for checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview and generate a new retry key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/checkout/preview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"quote\", payload.quote);",
+                  "pm.environment.set(\"totalCents\", payload.totalCents);",
+                  "pm.environment.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.test(\"Server price\", () => pm.expect(payload.totalCents).to.eql(Number(pm.environment.get(\"priceCents\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Alex Example\",\n    \"email\": \"alex@example.com\"\n  },\n  \"shippingAddress\": {\n    \"addressLine1\": \"42 Example St\",\n    \"city\": \"Tbilisi\",\n    \"postalCode\": \"0100\",\n    \"country\": \"Georgia\"\n  },\n  \"quote\": \"{{quote}}\",\n  \"expectedTotalCents\": {{totalCents}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"orderId\", payload.id);",
+                  "pm.test(\"Order placed\", () => pm.expect(payload.status).to.eql(\"PLACED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Process second order",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PROCESSING\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"PROCESSING\", () => pm.expect(payload.status).to.eql(\"PROCESSING\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Complete order",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"COMPLETED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"COMPLETED\", () => pm.expect(payload.status).to.eql(\"COMPLETED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject cancelling a completed order",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{operationsToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"CANCELLED\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify completed timeline",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/{{orderId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"COMPLETED\", () => pm.expect(payload.status).to.eql(\"COMPLETED\"));",
+                  "pm.test(\"Full timeline\", () => pm.expect(payload.history.map(e=>e.status)).to.eql([\"PLACED\",\"PROCESSING\",\"COMPLETED\"]));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

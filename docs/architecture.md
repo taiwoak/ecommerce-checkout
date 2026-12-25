@@ -8,10 +8,14 @@ Pulse is a small guest checkout with a React storefront, one Express application
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | [High-level architecture](architecture/high-level-architecture.md) | Deployment, trust boundaries and module ownership                                                             |
 | [Sequence diagrams](architecture/sequence-diagrams.md)             | Startup, browsing, guest sessions, cart edits, checkout, concurrent purchases, retries, rollback and receipts |
-| [Order statuses](architecture/order-statuses.md)                   | Current behavior and proposed fulfilment transitions                                                          |
+| [Order statuses](architecture/order-statuses.md)                   | Guest cancellation, operator fulfilment and terminal states                                                   |
 | [Schema design](data-model/schema-design.md)                       | ER diagram, keys, constraints, data types and query paths                                                     |
 | [Architecture decisions](architecture/decisions.md)                | Why the cart, quote and transaction are designed this way                                                     |
 | [System tradeoffs](tradeoffs/system-tradeoffs.md)                  | Scope and operational limits                                                                                  |
+
+## Operations
+
+The [monitoring guide](operations.md) covers local operator credentials, readiness checks, request logs, metrics and alerts. The [API conventions](api/http.md) explain HTTP responses and how queries bind untrusted data.
 
 ## API walkthrough
 

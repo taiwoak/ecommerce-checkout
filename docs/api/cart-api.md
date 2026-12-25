@@ -22,4 +22,4 @@ Use `http://localhost:3000/api/v1` and retain cookies across requests. The brows
 { "quantity": 1 }
 ```
 
-All edits return the updated cart. Each line contains the product, quantity and line total in cents. The response also includes `subtotalCents`, `totalCents`, `currency` and `quote`. Quantities must be integers from 1 to 99. A missing resource returns `404`. Insufficient stock returns `409`. A successful cart edit leaves inventory unchanged.
+All edits return the updated cart. Each line contains the product, quantity and line total in cents. The response also includes `subtotalCents`, `totalCents`, `currency` and `quote`. Quantities must be integers from 1 to 99. Missing required fields return `400`. Invalid values such as a quantity of zero return `422`. A missing resource returns `404`. Insufficient stock returns `409`. A successful cart edit leaves inventory unchanged.

@@ -61,7 +61,7 @@ sequenceDiagram
   Client->>API: POST, PATCH or DELETE /cart/items
   API->>API: Validate parameters and quantity where required
   alt Invalid input
-    API-->>Client: 400 INVALID_INPUT
+    API-->>Client: 400 missing field or 422 invalid value
   else Valid input
     API->>Cart: Identify guest from cookie
     Cart->>DB: BEGIN and lock cart FOR UPDATE
@@ -99,7 +99,7 @@ sequenceDiagram
   API->>Pricing: Calculate cents, validate availability
   alt Empty or unavailable
     Pricing-->>API: Validation error
-    API-->>Web: 400 empty or 409 stock conflict
+    API-->>Web: 422 empty or 409 stock conflict
   else Ready
     Pricing-->>API: Lines, quote and total
     API-->>Web: 200 Review order
@@ -126,7 +126,7 @@ sequenceDiagram
   Orders->>DB: Lock product rows by ascending UUID
   Orders->>DB: Read cart lines with locked prices and stock
   Orders->>Orders: Recompute quote and verify availability
-  Orders->>DB: Insert order and immutable item snapshots
+  Orders->>DB: Insert order, PLACED event and immutable item snapshots
   Orders->>DB: UPDATE products FROM cart_items
   Orders->>Orders: Verify affected row count
   Orders->>DB: Delete cart items and increment revision
@@ -192,7 +192,7 @@ sequenceDiagram
   API->>DB: Lock cart and look up key before reading items
   DB-->>API: Prior order and request hash
   alt Same normalized payload
-    API-->>Web: 200 Original receipt
+    API-->>Web: 200 Existing order with current status
   else Different payload
     API-->>Web: 409 KEY_REUSED
   end
@@ -231,6 +231,134 @@ sequenceDiagram
   else Unknown order or different guest
     API-->>Browser: 404
   end
+```
+
+## Persistent retry recovery after reload
+
+```mermaid
+sequenceDiagram
+  actor Guest
+  participant Web
+  participant Storage as Local storage
+  participant API
+  participant DB as PostgreSQL
+  Web->>Storage: Save UUID and quote before sending
+  Web->>API: POST /orders
+  API--xWeb: Response lost
+  Guest->>Web: Reload
+  Web->>Storage: Read pending attempt
+  Web->>API: GET /orders/recovery with cookie and UUID header
+  API->>DB: Lock cart, then look up guest and UUID
+  alt Previously committed
+    DB-->>API: Current receipt
+    API-->>Web: 200
+    Web->>Storage: Forget matching marker
+    Web-->>Guest: Show receipt without another write
+  else No matching order
+    API-->>Web: 404
+    Web-->>Guest: Review and re-enter details
+    Guest->>Web: Confirm
+    Web->>API: Submit with same key if quote matches
+  else Lookup unavailable
+    Web-->>Guest: Keep marker and offer another lookup
+  end
+```
+
+## Guest cancellation
+
+```mermaid
+sequenceDiagram
+  actor Guest
+  participant API
+  participant DB as PostgreSQL
+  Guest->>API: POST /orders/{id}/cancel
+  API->>DB: BEGIN and lock order scoped to guest
+  alt Missing or another guest
+    API->>DB: ROLLBACK
+    API-->>Guest: 404
+  else Already cancelled
+    API->>DB: Read receipt and COMMIT
+    API-->>Guest: 200 with no side effects
+  else PROCESSING or COMPLETED
+    API->>DB: ROLLBACK
+    API-->>Guest: 409 STATUS_CONFLICT
+  else PLACED
+    API->>DB: Update order, insert CANCELLED event
+    API->>DB: Lock products in ascending UUID order
+    API->>DB: Restore units from order_items
+    alt All lines updated
+      API->>DB: COMMIT
+      API-->>Guest: 200 CANCELLED
+    else Restore failure
+      API->>DB: ROLLBACK status, event and stock
+      API-->>Guest: Error, cancellation can be retried
+    end
+  end
+```
+
+## Concurrent cancellation
+
+```mermaid
+sequenceDiagram
+  participant A as Guest
+  participant DB as PostgreSQL
+  participant B as Operator
+  A->>DB: Lock PLACED order
+  B->>DB: Request lock for the same order
+  Note over DB,B: Wait until A commits or rolls back
+  A->>DB: Record CANCELLED and restore purchased quantities
+  A->>DB: COMMIT
+  DB-->>B: Lock granted, status is CANCELLED
+  B->>DB: Read current receipt and COMMIT
+  Note over A,B: Two 200 responses, one inventory increase
+```
+
+## Operator fulfilment and competing transitions
+
+```mermaid
+sequenceDiagram
+  participant Op as Operator
+  participant API
+  participant DB as PostgreSQL
+  Op->>API: PATCH /operations/orders/{id}/status
+  API->>API: Verify bearer token and validate body
+  alt Invalid credentials or insufficient scope
+    API-->>Op: 401 or 403
+  else Authorized
+    API->>DB: Lock order and read committed status
+    alt PLACED to PROCESSING or PROCESSING to COMPLETED
+      API->>DB: Update status and append event, COMMIT
+      API-->>Op: 200 with timeline
+    else Allowed cancellation
+      API->>DB: Record event, restore inventory and COMMIT
+      API-->>Op: 200 CANCELLED
+    else Same target
+      API-->>Op: 200 unchanged receipt
+    else Illegal transition or losing race
+      API->>DB: ROLLBACK
+      API-->>Op: 409 STATUS_CONFLICT
+    end
+  end
+```
+
+## Operational monitoring
+
+```mermaid
+sequenceDiagram
+  participant Docker
+  participant API
+  participant DB as PostgreSQL
+  participant Monitor as Prometheus
+  Docker->>API: GET /health
+  API->>DB: SELECT 1
+  alt Database ready
+    API-->>Docker: 200 and set readiness to 1
+  else Database unavailable
+    API-->>Docker: 503 and set readiness to 0
+  end
+  Monitor->>API: GET /metrics with read-only token
+  API-->>Monitor: HTTP latency, outcomes, readiness and process metrics
+  Monitor->>Monitor: Evaluate scrape, database and error alerts
 ```
 
 The [integration tests](../../backend/tests/integration/checkout.test.ts) exercise the database paths. See [order statuses](order-statuses.md) for the lifecycle.

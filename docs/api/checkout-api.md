@@ -5,7 +5,7 @@
 | Status | Meaning                                      |
 | ------ | -------------------------------------------- |
 | 200    | The returned cart can be reviewed            |
-| 400    | The cart is empty                            |
+| 422    | The cart is empty                            |
 | 404    | No guest cart matches the cookie             |
 | 409    | Inventory no longer covers at least one line |
 

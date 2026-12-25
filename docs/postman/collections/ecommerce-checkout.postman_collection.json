@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ecommerce Checkout",
-    "description": "Run folders in order in a fresh cookie jar. The cart folder clears the current guest cart. Each full run creates one real local demo order.",
+    "description": "Use a fresh local cookie jar. Each guest run restores stock after checkout. Run the separate Operations collection with a local token to exercise fulfilment.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -23,6 +23,26 @@
                   "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "const payload = pm.response.json();",
                   "pm.test(\"API ready\", () => pm.expect(payload.status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check process liveness",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health/live",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();"
                 ]
               }
             }
@@ -50,7 +70,8 @@
                   "const p = payload.find(item => item.stock >= 2 && item.priceCents > 0);",
                   "pm.test(\"Product available\", () => pm.expect(p).to.exist);",
                   "pm.environment.set(\"productId\", p.id);",
-                  "pm.environment.set(\"priceCents\", p.priceCents);"
+                  "pm.environment.set(\"priceCents\", p.priceCents);",
+                  "pm.environment.set(\"initialStock\",p.stock);"
                 ]
               }
             }
@@ -119,6 +140,64 @@
           ]
         },
         {
+          "name": "Reject malformed JSON",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"quantity\":"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject missing quantity",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Reject zero quantity",
           "request": {
             "method": "POST",
@@ -131,12 +210,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 0\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 0\n}"
             }
           },
           "event": [
@@ -145,7 +219,27 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status 400\", function () { pm.expect(pm.response.code).to.be.oneOf([400]); });",
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Empty cart fails business validation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/checkout/preview",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 422\", () => pm.response.to.have.status(422));",
                   "const payload = pm.response.json();"
                 ]
               }
@@ -479,6 +573,147 @@
                   "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
                   "const payload = pm.response.json();",
                   "pm.test(\"Cart cleared\", () => pm.expect(payload.items).to.have.length(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recover committed receipt by key",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/recovery",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Recovered original\", () => pm.expect(payload.id).to.eql(pm.environment.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List this guest’s orders",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Newest receipt\", () => pm.expect(payload[0].id).to.eql(pm.environment.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Require operator credentials",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/operations/orders/{{orderId}}/status",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"PROCESSING\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel a placed order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"CANCELLED\", () => pm.expect(payload.status).to.eql(\"CANCELLED\"));",
+                  "pm.test(\"One cancellation event\", () => pm.expect(payload.history.filter(e=>e.status==='CANCELLED')).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry the cancellation",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders/{{orderId}}/cancel",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"CANCELLED\", () => pm.expect(payload.status).to.eql(\"CANCELLED\"));",
+                  "pm.test(\"One cancellation event\", () => pm.expect(payload.history.filter(e=>e.status==='CANCELLED')).to.have.length(1));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify exactly one inventory restoration",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products/{{productId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Starting stock restored\", () => pm.expect(payload.stock).to.eql(Number(pm.environment.get(\"initialStock\"))));"
                 ]
               }
             }
