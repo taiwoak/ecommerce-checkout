@@ -1,0 +1,104 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrderStatus {
+  PLACED
+  PROCESSING
+  COMPLETED
+  CANCELLED
+}
+
+model Product {
+  id          String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sku         String      @unique
+  name        String
+  description String
+  category    String
+  color       String
+  priceCents  Int         @map("price_cents")
+  stock       Int
+  imageUrl    String      @map("image_url")
+  position    Int
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+
+  @@map("products")
+}
+
+model Cart {
+  id        String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  tokenHash String     @unique @map("token_hash")
+  version   Int        @default(0)
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  items     CartItem[]
+  orders    Order[]
+
+  @@map("carts")
+}
+
+model CartItem {
+  cartId    String   @map("cart_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  quantity  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id])
+
+  @@id([cartId, productId])
+  @@index([productId])
+  @@map("cart_items")
+}
+
+model Order {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNumber    Int         @unique @default(autoincrement()) @map("order_number")
+  cartId         String      @map("cart_id") @db.Uuid
+  cart           Cart        @relation(fields: [cartId], references: [id])
+  idempotencyKey String      @map("idempotency_key") @db.Uuid
+  requestHash    String      @map("request_hash")
+  name           String
+  email          String
+  addressLine1   String      @map("address_line_1")
+  addressLine2   String?     @map("address_line_2")
+  city           String
+  region         String?
+  postalCode     String      @map("postal_code")
+  country        String
+  status         OrderStatus @default(PLACED)
+  subtotalCents  Int         @map("subtotal_cents")
+  totalCents     Int         @map("total_cents")
+  currency       String      @default("USD") @db.Char(3)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  items          OrderItem[]
+
+  @@unique([cartId, idempotencyKey])
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId        String  @map("order_id") @db.Uuid
+  productId      String  @map("product_id") @db.Uuid
+  order          Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product        Product @relation(fields: [productId], references: [id])
+  productName    String  @map("product_name")
+  color          String
+  imageUrl       String  @map("image_url")
+  unitPriceCents Int     @map("unit_price_cents")
+  quantity       Int
+  lineTotalCents Int     @map("line_total_cents")
+
+  @@id([orderId, productId])
+  @@index([productId])
+  @@map("order_items")
+}
