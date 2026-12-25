@@ -1,0 +1,33 @@
+name: Checkout CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: cp backend/.env.example backend/.env
+      - run: docker compose up -d --wait db
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:integration
+      - run: npm run build
+      - run: npm run db:migrate && npm run db:seed
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Test the storefront and API together
+        run: |
+          npm run dev > /tmp/checkout.log 2>&1 &
+          trap 'cat /tmp/checkout.log' EXIT
+          curl --retry 15 --retry-all-errors --retry-delay 2 --fail http://localhost:5173/api/v1/health
+          npm run test:e2e
+      - if: always()
+        run: docker compose down

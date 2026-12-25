@@ -1,0 +1,61 @@
+x-db-url: &db-url postgresql://checkout:checkout_dev@db:5432/checkout
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: checkout
+      POSTGRES_PASSWORD: checkout_dev
+      POSTGRES_DB: checkout
+    volumes:
+      - checkout_data:/var/lib/postgresql/data
+      - ./backend/prisma/init-test.sql:/docker-entrypoint-initdb.d/test.sql:ro
+    ports:
+      - '127.0.0.1:55432:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U checkout -d checkout -h 127.0.0.1']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  setup:
+    image: ecommerce-checkout-api:local
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: *db-url
+    command: ['sh', '-c', 'npm run db:migrate && node backend/dist/prisma/seed.js']
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    image: ecommerce-checkout-api:local
+    pull_policy: never
+    environment:
+      DATABASE_URL: *db-url
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3000/api/v1/health').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 4s
+      timeout: 3s
+      retries: 20
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '127.0.0.1:5173:80'
+    depends_on:
+      api:
+        condition: service_healthy
+volumes:
+  checkout_data:
