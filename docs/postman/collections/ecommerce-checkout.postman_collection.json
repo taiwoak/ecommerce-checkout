@@ -1,0 +1,490 @@
+{
+  "info": {
+    "name": "Ecommerce Checkout",
+    "description": "Run folders in order in a fresh cookie jar. The cart folder clears the current guest cart. Each full run creates one real local demo order.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Check PostgreSQL and API",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"API ready\", () => pm.expect(payload.status).to.eql(\"ok\"));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List products and select one with stock",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "const p = payload.find(item => item.stock >= 2 && item.priceCents > 0);",
+                  "pm.test(\"Product available\", () => pm.expect(p).to.exist);",
+                  "pm.environment.set(\"productId\", p.id);",
+                  "pm.environment.set(\"priceCents\", p.priceCents);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get selected product",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/products/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cart",
+      "item": [
+        {
+          "name": "Create or resume guest cart",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200,201\", function () { pm.expect(pm.response.code).to.be.oneOf([200,201]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Clear demo cart",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/cart/items"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject zero quantity",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", function () { pm.expect(pm.response.code).to.be.oneOf([400]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add one unit",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change quantity to two",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/cart/items/{{productId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"quantity\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Server totals two units\", () => pm.expect(payload.totalCents).to.eql(2 * pm.environment.get(\"priceCents\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read guest cart",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove product",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/cart/items/{{productId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Cart empty\", () => pm.expect(payload.items).to.have.length(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add one unit for checkout",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/cart/items",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"productId\": \"{{productId}}\",\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Checkout",
+      "item": [
+        {
+          "name": "Preview and generate a new retry key",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/checkout/preview"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"quote\", payload.quote);",
+                  "pm.environment.set(\"totalCents\", payload.totalCents);",
+                  "pm.environment.set(\"idempotencyKey\", pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "pm.test(\"Server price\", () => pm.expect(payload.totalCents).to.eql(Number(pm.environment.get(\"priceCents\"))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Reject manipulated total",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Alex Example\",\n    \"email\": \"alex@example.com\"\n  },\n  \"shippingAddress\": {\n    \"addressLine1\": \"42 Example St\",\n    \"city\": \"Tbilisi\",\n    \"postalCode\": \"0100\",\n    \"country\": \"Georgia\"\n  },\n  \"quote\": \"{{quote}}\",\n  \"expectedTotalCents\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", function () { pm.expect(pm.response.code).to.be.oneOf([409]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Price protected\", () => pm.expect(payload.error.code).to.eql(\"QUOTE_CHANGED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place order",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Alex Example\",\n    \"email\": \"alex@example.com\"\n  },\n  \"shippingAddress\": {\n    \"addressLine1\": \"42 Example St\",\n    \"city\": \"Tbilisi\",\n    \"postalCode\": \"0100\",\n    \"country\": \"Georgia\"\n  },\n  \"quote\": \"{{quote}}\",\n  \"expectedTotalCents\": {{totalCents}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () { pm.expect(pm.response.code).to.be.oneOf([201]); });",
+                  "const payload = pm.response.json();",
+                  "pm.environment.set(\"orderId\", payload.id);",
+                  "pm.test(\"Order placed\", () => pm.expect(payload.status).to.eql(\"PLACED\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry identical submission",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{idempotencyKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer\": {\n    \"name\": \"Alex Example\",\n    \"email\": \"alex@example.com\"\n  },\n  \"shippingAddress\": {\n    \"addressLine1\": \"42 Example St\",\n    \"city\": \"Tbilisi\",\n    \"postalCode\": \"0100\",\n    \"country\": \"Georgia\"\n  },\n  \"quote\": \"{{quote}}\",\n  \"expectedTotalCents\": {{totalCents}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Same receipt\", () => pm.expect(payload.id).to.eql(pm.environment.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get receipt",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Check cart after checkout",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/cart"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () { pm.expect(pm.response.code).to.be.oneOf([200]); });",
+                  "const payload = pm.response.json();",
+                  "pm.test(\"Cart cleared\", () => pm.expect(payload.items).to.have.length(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
