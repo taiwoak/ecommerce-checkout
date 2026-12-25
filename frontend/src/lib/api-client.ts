@@ -13,10 +13,13 @@ export interface Product {
 export type CartLine = { product: Product; quantity: number; lineTotalCents: number };
 export type Totals = { totalCents: number; subtotalCents: number };
 export type Cart = Totals & { items: CartLine[]; quote: string };
+export type Status = 'PLACED' | 'PROCESSING' | 'COMPLETED' | 'CANCELLED';
 export type Receipt = Totals & {
   id: string;
   orderNumber: number;
-  status: string;
+  status: Status;
+  createdAt: string;
+  history: { status: Status; actor: string; occurredAt: string }[];
   items: {
     productId: string;
     productName: string;

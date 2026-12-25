@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { Back, Summary, Empty, Retry } from '../components/common';
 import { ApiError, money, request, type Cart, type Receipt } from '../lib/api-client';
 import type { CartActions } from '../features/cart/useCart';
+import { pendingOrder, rememberOrder, forgetOrder } from '../features/checkout/attempt';
 
 const fields = [
   ['name', 'Full name', 'name'],
@@ -22,7 +23,7 @@ export function CheckoutPage({ actions }: { actions: CartActions }) {
   const navigate = useNavigate();
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
-  const [key, setKey] = useState(() => crypto.randomUUID());
+  const [retryKey, setRetryKey] = useState<string>();
   const [retry, setRetry] = useState(false);
   const preview = useQuery({
     queryKey: ['preview'],
@@ -57,6 +58,8 @@ export function CheckoutPage({ actions }: { actions: CartActions }) {
         .filter(([, v]) => v),
     );
     const { name, email, ...shippingAddress } = values;
+    const prior = pendingOrder();
+    const key = retryKey ?? (prior?.quote === cart.quote ? prior.key : crypto.randomUUID());
     const body = {
       customer: { name, email },
       shippingAddress,
@@ -65,9 +68,12 @@ export function CheckoutPage({ actions }: { actions: CartActions }) {
     };
     setPending(true);
     setError('');
+    rememberOrder(key, cart.quote);
     try {
       const order = await request<Receipt>('/orders', 'POST', body, key);
+      forgetOrder(key);
       cache.setQueryData(['receipt', order.id], order);
+      void cache.invalidateQueries({ queryKey: ['orders'] });
       void cache.invalidateQueries({ queryKey: ['products'] });
       void cache.invalidateQueries({ queryKey: ['cart'] });
       navigate('/orders/' + order.id, { replace: true });
@@ -75,11 +81,13 @@ export function CheckoutPage({ actions }: { actions: CartActions }) {
       if (e instanceof ApiError && e.status < 500) {
         setError(e.message);
         setRetry(false);
-        setKey(crypto.randomUUID());
+        forgetOrder(key);
+        setRetryKey(undefined);
         if (e.status === 409) {
           await Promise.all([preview.refetch(), cache.invalidateQueries({ queryKey: ['cart'] })]);
         }
       } else {
+        setRetryKey(key);
         setRetry(true);
         setError(
           'We couldn’t confirm your order. Retry with the same details to check its status.',

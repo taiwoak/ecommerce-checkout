@@ -1,0 +1,158 @@
+.recovery-note {
+  margin-top: 24px;
+  background: #fff1e9;
+  color: #71361d;
+  padding: 16px 20px;
+  border-radius: 14px;
+}
+.orders {
+  max-width: 780px;
+  margin: auto;
+}
+.orders > p,
+.order-row p,
+.cancel-dialog p,
+.receipt time {
+  color: var(--muted);
+}
+.orders > p {
+  margin: 12px 0 26px;
+}
+.order-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 18px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding: 20px 0;
+}
+.order-row:hover h3,
+.order-row:hover svg {
+  color: var(--orange);
+}
+.order-row .thumb {
+  width: 76px;
+  height: 76px;
+  padding: 9px;
+}
+.order-row p {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.order-row > div:nth-of-type(2) {
+  text-align: right;
+}
+.status {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #187753;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.status.CANCELLED,
+.row-title b.CANCELLED,
+.cancel-link {
+  color: #b12f13;
+}
+.status.PROCESSING,
+.row-title b.PROCESSING {
+  color: #205f91;
+}
+.success.CANCELLED {
+  background: #ffebe4;
+  color: #b12f13;
+}
+.success.PROCESSING {
+  background: #e6f2ff;
+  color: #205f91;
+}
+.history {
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 8px;
+}
+.history li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14px;
+  margin-top: 12px;
+}
+.history time {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 400;
+}
+.cancel-link {
+  margin: 20px auto 0;
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.cancel-dialog {
+  max-width: 440px;
+  padding: 26px;
+  text-align: left;
+}
+.cancel-dialog p {
+  margin: 14px 0 24px;
+}
+.cancel-dialog > div {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.cancel-dialog .primary {
+  background: #b12f13;
+}
+.secondary {
+  border: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 15px;
+  padding: 11px 16px;
+  border-radius: 50px;
+}
+@media (max-width: 550px) {
+  .order-row {
+    gap: 8px;
+  }
+  .order-row .thumb {
+    width: 50px;
+    height: 55px;
+    padding: 4px;
+  }
+  .order-row h3 {
+    font-size: 15px;
+  }
+  .order-row p {
+    font-size: 12px;
+  }
+  .status {
+    font-size: 10px;
+  }
+  .cancel-dialog button {
+    width: 100%;
+  }
+  .receipt .row-title b {
+    font-size: 12px;
+  }
+  .history time {
+    font-size: 11px;
+  }
+}
+@media (max-width: 374px) {
+  nav {
+    gap: 8px;
+  }
+  nav i {
+    display: none;
+  }
+  .logo {
+    font-size: 24px;
+  }
+}

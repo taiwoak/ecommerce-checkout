@@ -8,6 +8,9 @@ import { ProductsPage } from '../pages/ProductsPage';
 import { CartPage } from '../pages/CartPage';
 import { CheckoutPage } from '../pages/CheckoutPage';
 import { ReceiptPage } from '../pages/ReceiptPage';
+import { OrdersPage } from '../pages/OrdersPage';
+import { RecoverOrder } from '../features/checkout/RecoverOrder';
+import '../styles/orders.css';
 
 export default function App() {
   const actions = useCart();
@@ -32,19 +35,22 @@ export default function App() {
         {actions.error ? (
           <Retry text="Your cart couldn’t be loaded." />
         ) : (
-          <Routes>
-            <Route path="/" element={catalog} />
-            <Route path="/saved" element={catalog} />
-            <Route path="/cart" element={<CartPage actions={actions} />} />
-            <Route path="/checkout" element={<CheckoutPage actions={actions} />} />
-            <Route path="/orders/:id" element={<ReceiptPage />} />
-            <Route
-              path="*"
-              element={
-                <Empty title="Page not found" text="Explore the latest products in the store." />
-              }
-            />
-          </Routes>
+          <RecoverOrder key={pathname} quote={actions.cart?.quote}>
+            <Routes>
+              <Route path="/" element={catalog} />
+              <Route path="/saved" element={catalog} />
+              <Route path="/cart" element={<CartPage actions={actions} />} />
+              <Route path="/checkout" element={<CheckoutPage actions={actions} />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route path="/orders/:id" element={<ReceiptPage />} />
+              <Route
+                path="*"
+                element={
+                  <Empty title="Page not found" text="Explore the latest products in the store." />
+                }
+              />
+            </Routes>
+          </RecoverOrder>
         )}
       </main>
     </>

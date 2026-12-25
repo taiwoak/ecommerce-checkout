@@ -1,4 +1,4 @@
-import { Heart, Search, ShoppingBag, X } from 'lucide-react';
+import { Heart, Search, ShoppingBag, X, Package } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useEffect, useRef } from 'react';
 
@@ -67,6 +67,14 @@ export function Header({
           >
             <Heart size={22} fill={pathname === '/saved' ? 'currentColor' : 'none'} />
             <span>Saved</span>
+          </Link>
+          <Link
+            to="/orders"
+            aria-label="Your orders"
+            className={pathname.startsWith('/orders') ? 'saved' : ''}
+          >
+            <Package size={22} />
+            <span>Orders</span>
           </Link>
           <i />
           <Link to="/cart" aria-label={'Cart, ' + count + ' items'}>
