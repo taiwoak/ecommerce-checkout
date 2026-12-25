@@ -6,6 +6,7 @@
     "frontend"
   ],
   "scripts": {
+    "ops:setup": "node scripts/setup-operations.mjs",
     "dev": "concurrently -k -n api,web \"npm run dev -w backend\" \"npm run dev -w frontend\"",
     "db:generate": "npm run db:generate -w backend",
     "db:migrate": "npm run db:migrate -w backend",

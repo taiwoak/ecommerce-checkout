@@ -22,3 +22,21 @@ export async function deductInventory(tx: Tx, cartId: string, expected: number) 
   if (changed !== expected)
     throw new AppError(409, 'INSUFFICIENT_STOCK', 'Stock changed. Review your cart.');
 }
+
+// The order row is already locked. Restore purchased quantities, including
+// retired SKUs, from the snapshots in the same lock order as checkout.
+export async function restoreInventory(tx: Tx, orderId: string) {
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM products p
+    JOIN order_items i ON i.product_id = p.id
+    WHERE i.order_id = ${orderId}::uuid
+    ORDER BY p.id FOR UPDATE OF p
+  `;
+  const changed = await tx.$executeRaw`
+    UPDATE products p
+    SET stock = p.stock + i.quantity, updated_at = CURRENT_TIMESTAMP
+    FROM order_items i
+    WHERE i.order_id = ${orderId}::uuid AND i.product_id = p.id
+  `;
+  if (!locked.length || changed !== locked.length) throw new Error('Incomplete inventory restore');
+}

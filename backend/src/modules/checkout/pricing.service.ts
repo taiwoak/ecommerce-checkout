@@ -20,7 +20,7 @@ export function calculateCart<T extends Line['product']>(
   }));
   const subtotalCents = items.reduce((sum, line) => sum + line.lineTotalCents, 0);
   if (subtotalCents > 2147483647)
-    throw new AppError(409, 'CART_LIMIT', 'The order exceeds the checkout limit.');
+    throw new AppError(422, 'CART_LIMIT', 'The order exceeds the checkout limit.');
   // Include the revision so that a cleared and rebuilt cart requires a fresh review.
   const quote = digest([
     version,
@@ -41,6 +41,6 @@ export function checkAvailability({ quantity, product }: Line) {
 }
 export function validateCart(cart: { items: Line[] }) {
   if (!cart.items.length)
-    throw new AppError(400, 'EMPTY_CART', 'Add a product before checking out.');
+    throw new AppError(422, 'EMPTY_CART', 'Add a product before checking out.');
   cart.items.forEach(checkAvailability);
 }

@@ -6,7 +6,7 @@ import { lockInventory, deductInventory } from '../inventory/inventory.repositor
 import type { OrderInput } from './orders.schema.js';
 
 // A receipt intentionally excludes guest credentials and shipping details.
-const receipt = {
+export const receipt = {
   id: true,
   orderNumber: true,
   status: true,
@@ -14,6 +14,10 @@ const receipt = {
   totalCents: true,
   currency: true,
   createdAt: true,
+  history: {
+    orderBy: { occurredAt: 'asc' },
+    select: { status: true, actor: true, occurredAt: true },
+  },
   items: {
     orderBy: { productId: 'asc' },
     select: {
@@ -27,6 +31,26 @@ const receipt = {
     },
   },
 } as const;
+export function listOrders(hash: string) {
+  return prisma.order.findMany({
+    where: { cart: { tokenHash: hash } },
+    select: receipt,
+    orderBy: { createdAt: 'desc' },
+  });
+}
+
+// A dropped response may race the original commit. Wait on the same cart lock.
+export function recoverOrder(hash: string, idempotencyKey: string) {
+  return withCart(hash, async (tx, cartId) => {
+    const order = await tx.order.findUnique({
+      where: { cartId_idempotencyKey: { cartId, idempotencyKey } },
+      select: receipt,
+    });
+    if (!order)
+      throw new AppError(404, 'ATTEMPT_NOT_FOUND', 'No committed order for this attempt.');
+    return order;
+  });
+}
 export async function getOrder(hash: string, id: string) {
   const order = await prisma.order.findFirst({
     where: { id, cart: { tokenHash: hash } },
@@ -68,6 +92,7 @@ export function placeOrder(hash: string, idempotencyKey: string, input: OrderInp
         ...input.shippingAddress,
         totalCents: cart.totalCents,
         subtotalCents: cart.subtotalCents,
+        history: { create: { status: 'PLACED', actor: 'GUEST' } },
         items: {
           create: cart.items.map(({ product, quantity, lineTotalCents }) => ({
             productId: product.id,

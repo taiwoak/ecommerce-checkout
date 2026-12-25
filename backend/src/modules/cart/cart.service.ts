@@ -49,7 +49,7 @@ export function editCart(hash: string, change: Change) {
       if (!product) throw missingProduct();
       const quantity = change.quantity + (change.action === 'add' ? (line?.quantity ?? 0) : 0);
       if (quantity > 99)
-        throw new AppError(400, 'QUANTITY_LIMIT', 'Maximum quantity is 99 per product.');
+        throw new AppError(422, 'QUANTITY_LIMIT', 'Maximum quantity is 99 per product.');
       checkAvailability({ product, quantity });
       await tx.cartItem.upsert({
         where,

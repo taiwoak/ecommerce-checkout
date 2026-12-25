@@ -14,3 +14,6 @@ export const orderInput = z.strictObject({
   expectedTotalCents: z.number().int().min(0).max(2147483647),
 });
 export type OrderInput = z.infer<typeof orderInput>;
+export const statusInput = z.strictObject({
+  status: z.enum(['PROCESSING', 'COMPLETED', 'CANCELLED']),
+});

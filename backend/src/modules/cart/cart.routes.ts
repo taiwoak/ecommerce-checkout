@@ -1,5 +1,6 @@
 import { Router, type Request } from 'express';
 import { env } from '../../config/env.js';
+import { parseBody } from '../../middleware/validate.js';
 import { addItem, changeQuantity, productId } from './cart.schema.js';
 import { editCart, getCart, guestHash, openCart } from './cart.service.js';
 
@@ -20,14 +21,14 @@ cartRouter.get('/', async (req, res) => {
   res.json(await getCart(guest(req)));
 });
 cartRouter.post('/items', async (req, res) => {
-  res.json(await editCart(guest(req), { action: 'add', ...addItem.parse(req.body) }));
+  res.json(await editCart(guest(req), { action: 'add', ...parseBody(addItem, req.body) }));
 });
 cartRouter.patch('/items/:productId', async (req, res) => {
   res.json(
     await editCart(guest(req), {
       action: 'set',
       productId: productId.parse(req.params.productId),
-      ...changeQuantity.parse(req.body),
+      ...parseBody(changeQuantity, req.body),
     }),
   );
 });

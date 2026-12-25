@@ -60,30 +60,42 @@ model CartItem {
 }
 
 model Order {
-  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  orderNumber    Int         @unique @default(autoincrement()) @map("order_number")
-  cartId         String      @map("cart_id") @db.Uuid
-  cart           Cart        @relation(fields: [cartId], references: [id])
-  idempotencyKey String      @map("idempotency_key") @db.Uuid
-  requestHash    String      @map("request_hash")
+  id             String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderNumber    Int                @unique @default(autoincrement()) @map("order_number")
+  cartId         String             @map("cart_id") @db.Uuid
+  cart           Cart               @relation(fields: [cartId], references: [id])
+  idempotencyKey String             @map("idempotency_key") @db.Uuid
+  requestHash    String             @map("request_hash")
   name           String
   email          String
-  addressLine1   String      @map("address_line_1")
-  addressLine2   String?     @map("address_line_2")
+  addressLine1   String             @map("address_line_1")
+  addressLine2   String?            @map("address_line_2")
   city           String
   region         String?
-  postalCode     String      @map("postal_code")
+  postalCode     String             @map("postal_code")
   country        String
-  status         OrderStatus @default(PLACED)
-  subtotalCents  Int         @map("subtotal_cents")
-  totalCents     Int         @map("total_cents")
-  currency       String      @default("USD") @db.Char(3)
-  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  status         OrderStatus        @default(PLACED)
+  subtotalCents  Int                @map("subtotal_cents")
+  totalCents     Int                @map("total_cents")
+  currency       String             @default("USD") @db.Char(3)
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   items          OrderItem[]
+  history        OrderStatusEvent[]
 
   @@unique([cartId, idempotencyKey])
   @@map("orders")
+}
+
+model OrderStatusEvent {
+  orderId    String      @map("order_id") @db.Uuid
+  status     OrderStatus
+  actor      String
+  occurredAt DateTime    @default(dbgenerated("clock_timestamp()")) @map("occurred_at") @db.Timestamptz
+  order      Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@id([orderId, status])
+  @@map("order_status_events")
 }
 
 model OrderItem {
