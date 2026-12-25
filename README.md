@@ -70,6 +70,10 @@ On PowerShell, use `Copy-Item backend/.env.example backend/.env` for the copy st
 
 The Vite server proxies `/api` to Express. Nginx provides the same behavior in Compose. Keep the browser on one hostname so the guest cookie follows requests.
 
+### Prisma types after a schema change
+
+The backend install hook generates the Prisma client from `backend/prisma/schema.prisma`. After pulling schema changes into an existing checkout, run `npm run db:generate` and `npm run typecheck` from the root. Apply pending database migrations with `npm run db:migrate`. If the editor alone reports a missing relation such as `Order.history`, run **TypeScript: Restart TS Server** from its command palette to reload the generated declarations.
+
 ## Tests and verification
 
 Run from the root after npm setup. The test commands use real PostgreSQL for integration coverage.
